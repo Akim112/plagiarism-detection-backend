@@ -1,0 +1,68 @@
+services:
+  file-storing-service:
+    build:
+      context: .
+      dockerfile: src/FileStoringService/Dockerfile
+    container_name: file-storing-service
+    ports:
+      - "5001:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/filestoring.db
+      - FileStorage__Path=/app/storage
+    volumes:
+      - file-storing-data:/app/data
+      - file-storing-storage:/app/storage
+    networks:
+      - plagiarism-network
+
+  file-analysis-service:
+    build:
+      context: .
+      dockerfile: src/FileAnalysisService/Dockerfile
+    container_name: file-analysis-service
+    ports:
+      - "5002:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/analysis.db
+      - Services__FileStoringService=http://file-storing-service:80
+      - Reports__Path=/app/reports
+    volumes:
+      - file-analysis-data:/app/data
+      - file-analysis-reports:/app/reports
+    depends_on:
+      - file-storing-service
+    networks:
+      - plagiarism-network
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: src/ApiGateway/Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - Services__FileStoringService=http://file-storing-service:80
+      - Services__FileAnalysisService=http://file-analysis-service:80
+    depends_on:
+      - file-storing-service
+      - file-analysis-service
+    networks:
+      - plagiarism-network
+
+volumes:
+  file-storing-data:
+  file-storing-storage:
+  file-analysis-data:
+  file-analysis-reports:
+
+networks:
+  plagiarism-network:
+    driver: bridge
+
